@@ -1,0 +1,10 @@
+{
+"PortToIf": [
+{% for tunnel in tunnels %}
+    {
+    "device_port": {{ tunnel.switch_port }},
+    "if": "{{ tunnel.host }}-tun1",
+    },
+{% endfor %}
+    ]
+}

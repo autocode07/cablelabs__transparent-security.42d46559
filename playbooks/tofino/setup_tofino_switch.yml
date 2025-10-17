@@ -1,0 +1,58 @@
+# Copyright (c) 2019 Cable Television Laboratories, Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#    http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+---
+# Compile the proper P4 program on the switch
+- import_playbook: compile_p4.yml
+  vars:
+    host_val: "{{ switches }}"
+    p4_progs:
+      - "{{ p4_pkg }}"
+
+# Start tofino model chip emulator
+- import_playbook: ../general/start_service.yml
+  vars:
+    host_val: "{{ switches }}"
+    service_name: tps-tofino-model
+    local_srvc_script_tmplt_file: "{{ tps_dir }}/playbooks/general/templates/tofino_service.sh.j2"
+    port_to_wait: "{{ tofino_model_port }}"
+    sudo_user: "{{ switch_sudo_user }}"
+    prog_name: "{{ p4_pkg }}"
+    additional_tmplt_file: "{{ tps_dir }}/playbooks/tofino/templates/tofino-model-veth-port-mapping.json.j2"
+    additional_tmplt_out_file: "{{ remote_scripts_dir }}/port-mapping.json"
+
+# Start switchd
+- import_playbook: ../general/start_service.yml
+  vars:
+    host_val: "{{ switches }}"
+    service_name: tps-tofino-switchd
+    topo_dict: "{{ lookup('file','{{ local_topology }}') | from_yaml }}"
+    tmplt_dir: "{{ tps_dir }}/playbooks/tofino/templates"
+    local_srvc_script_tmplt_file: "{{ tmplt_dir }}/switchd_service.sh.j2"
+    port_to_wait: "{{ switchd_port }}"
+    sudo_user: "{{ switch_sudo_user }}"
+    prog_name: "{{ p4_pkg }}"
+    srvc_start_pause_time: 30
+    log_file: "{{ log_dir }}/tofino-switchd.log"
+    # TODO/FIXME - Fix the status of the service
+    service_status_running: false
+
+# Load P4-RT
+- import_playbook: ../general/start_service.yml
+  vars:
+    host_val: "{{ switches }}"
+    service_name: tps-tofino-load-p4rt
+    local_srvc_script_tmplt_file: "{{ tps_dir }}/playbooks/general/templates/tofino_p4rt_service.sh.j2"
+    sudo_user: "{{ switch_sudo_user }}"
+    prog_name: "{{ p4_pkg }}"
+    srvc_start_pause_time: 15
+    start_service: "{{ load_tofino_p4rt | default(True) }}"
